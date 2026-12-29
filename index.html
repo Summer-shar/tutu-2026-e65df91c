@@ -29,6 +29,7 @@ p{font-size:15px;margin:0 0 19px;color:#816354}
 button,input{font:inherit;color:inherit;border:0;background:none}
 input{padding:15px 0 15px 13px;min-width:0;flex:1;outline:none;font-size:16px;letter-spacing:.03em}
 input::placeholder{color:#977c70}
+input.concealed{-webkit-text-security:disc}
 button{font-weight:700;cursor:pointer;transition:transform .17s ease}
 button:active{transform:translateY(3px)}
 #show{font-size:14px;width:52px;height:49px;color:#a14052}
@@ -48,7 +49,7 @@ progress{width:100%;height:6px;accent-color:#ed5479}
 <h1>兔兔的秘密小屋</h1>
 <p>输入两个人的小暗号，一起回家吧。</p>
 <form autocomplete="off">
-<div class="field"><input type="password" aria-label="小屋口令" id="code" placeholder="粘贴小屋口令" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="100" required>
+<div class="field"><input type="password" aria-label="小屋口令" id="code" placeholder="输入或粘贴小屋口令" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="100" required>
 <button id="show" type="button" aria-pressed="false">显示</button></div>
 <button id="enter" type="submit"><span>打开小屋</span><svg viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
 <div id="note" role="status">口令只在这台设备上验证</div>
@@ -62,11 +63,16 @@ const field=$('#code'), enter=$('#enter'), note=$('#note'), show=$('#show'), met
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const bytes=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const base64=u=>{let s='';for(let i=0;i<u.length;i+=24576)s+=btoa(String.fromCharCode(...u.subarray(i,i+24576)));return s};
-const salt=bytes('56g1TCukjkF4bb/iAFWSAw=='), asset='book-bb7408637ee392de.bin', size=8893412, memo='tutu-progress-bb7408637ee392de';
+const salt=bytes('ZWK+PBrD+QJmWQSNXgKCcA=='), asset='book-fe9bb538e935295b.bin', size=8893412, memo='tutu-progress-fe9bb538e935295b';
 let inside=null, localKey=null, pending=Promise.resolve(), download=null, cache=null;
 function say(text,bad=false){note.textContent=text;note.classList.toggle('error',bad)}
-function mask(){field.type='password';show.textContent='显示';show.setAttribute('aria-pressed','false')}
-show.onclick=()=>{if(field.type==='password'){field.type='text';show.textContent='隐藏';show.setAttribute('aria-pressed','true')}else mask()};
+const canMask=CSS.supports('-webkit-text-security','disc');
+function mask(){field.type=canMask?'text':'password';field.classList.add('concealed');show.textContent='显示';show.setAttribute('aria-pressed','false')}
+mask();
+show.onclick=()=>{if(field.classList.contains('concealed')){field.type='text';field.classList.remove('concealed');show.textContent='隐藏';show.setAttribute('aria-pressed','true')}else mask()};
+let composing=false;
+field.addEventListener('compositionstart',()=>composing=true);
+field.addEventListener('compositionend',()=>composing=false);
 function lock(){
  if(inside){inside.remove();inside=null}
  localKey=null;field.value='';mask();$('main').hidden=false;document.title='兔兔的秘密小屋';
@@ -125,8 +131,9 @@ window.addEventListener('message',event=>{
 });
 $('form').onsubmit=async e=>{
  e.preventDefault();if(enter.disabled)return;
- const code=field.value.toUpperCase().replace(/[\s\-‐‑–—]/g,'');
- if(!/^[A-Z2-7]{20}$/.test(code)){say('请粘贴完整的 20 位口令。',true);field.focus();return}
+ if(composing)return;
+ const code=field.value.trim().normalize('NFC');
+ if(!code){say('请先输入小屋口令。',true);field.focus();return}
  if(!window.crypto?.subtle){say('请用系统浏览器通过 HTTPS 打开。',true);return}
  enter.disabled=field.disabled=show.disabled=true;mask();meter.hidden=false;meter.removeAttribute('value');
  let stage=0;
